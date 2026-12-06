@@ -3,6 +3,8 @@
 Každá funkce vrací pandas objekt s měsíčním/čtvrtletním PeriodIndex.
 Odpovědi se ukládají do složky data/ jako cache; chybí-li ARAD klíč nebo je ARAD
 nedostupný, použije se poslední uložená cache a skript na to upozorní.
+Každé selhání se zapíše do seznamu SELHANI; update.py pak skončí chybou,
+aby běh v GitHub Actions zčervenal a GitHub poslal upozornění.
 """
 import io
 import json
@@ -26,8 +28,15 @@ CSU_COLS = ["ukaz", "ukaz_k", "typ", "typ_k", "odd", "odd_k", "skup", "skup_k",
             "dom", "dom_k", "uz", "uz_k", "mes", "mes_k", "hod", "mj", "mjs"]
 
 
-def _warn(msg):
+SELHANI = []  # zdroje, které se v tomto běhu nepodařilo stáhnout
+
+
+def _warn(msg, zdroj=None):
     print(f"VAROVÁNÍ: {msg}", file=sys.stderr)
+    if zdroj:
+        SELHANI.append(zdroj)
+        # anotace viditelná v přehledu běhu na GitHubu
+        print(f"::error title=Zdroj {zdroj}::{msg}")
 
 
 def fetch_cpi(codes, data_dir):
@@ -59,7 +68,7 @@ def fetch_cpi(codes, data_dir):
         print(f"CPI: {p.index.min()} až {p.index.max()} (řada: {best})")
         return p
     except Exception as e:  # noqa: BLE001
-        _warn(f"CPI se nepodařilo stáhnout ({e}); používám cache")
+        _warn(f"CPI se nepodařilo stáhnout ({e}); používám cache", "ČSÚ CPI")
         p = pd.read_csv(cache, index_col=0)
         p.index = pd.PeriodIndex(p.index, freq="M")
         return p
@@ -80,7 +89,7 @@ def fetch_hpi(data_dir):
         print(f"HPI: {s.index.min()} až {s.index.max()}")
         return s
     except Exception as e:  # noqa: BLE001
-        _warn(f"HPI se nepodařilo stáhnout ({e}); používám cache")
+        _warn(f"HPI se nepodařilo stáhnout ({e}); používám cache", "Eurostat HPI")
         s = pd.read_csv(cache, index_col=0).iloc[:, 0]
         s.index = pd.PeriodIndex(s.index, freq="Q")
         return s
@@ -93,7 +102,7 @@ def fetch_rates(cfg, data_dir, api_key=None):
     names = {ids["new_net_rate"]: "r_new_net", ids["new_all_rate"]: "r_new_all", ids["stock_rate"]: "r_stock"}
     api_key = api_key or os.environ.get("ARAD_API_KEY")
     if not api_key:
-        _warn("ARAD_API_KEY není nastaven; používám cache sazeb")
+        _warn("ARAD_API_KEY není nastaven; používám cache sazeb", "ČNB ARAD")
     else:
         try:
             today = pd.Timestamp.today().strftime("%Y%m%d")
@@ -113,7 +122,7 @@ def fetch_rates(cfg, data_dir, api_key=None):
             print(f"ARAD: {d.dropna(how='all').index.min()} až {d.dropna(how='all').index.max()}")
             return d
         except Exception as e:  # noqa: BLE001
-            _warn(f"ARAD se nepodařilo stáhnout ({e}); používám cache sazeb")
+            _warn(f"ARAD se nepodařilo stáhnout ({e}); používám cache sazeb", "ČNB ARAD")
     d = pd.read_csv(cache, index_col=0)
     d.index = pd.PeriodIndex(d.index, freq="M")
     return d

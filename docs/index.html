@@ -216,6 +216,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 function monthLabel(ym) { const [y, m] = ym.split("-").map(Number); return MONTHS[m - 1] + " " + y; }
+function czDate(t) { const [y, m, d] = t.slice(0, 10).split("-").map(Number); return d + ". " + m + ". " + y; }
 function shortLabel(ym) { const [y, m] = ym.split("-").map(Number); return m + "/" + y; }
 
 function compute() {
@@ -416,7 +417,7 @@ function renderTexts() {
    "Tržní nájmy nových smluv zde zatím nejsou, použito je nájemné z CPI.",
    "Jde o experimentální index a ilustraci, ne o oficiální statistiku ani o investiční či finanční poradenství. Skutečná zátěž závisí na vaší konkrétní smlouvě, sazbě a příjmu."].forEach(t => u2.append(el("li", null, t)));
   sr.append(u2);
-  $("foot").replaceChildren("Data: CPI do " + shortLabel(M.posledni_cpi) + ", sazby ČNB do " + shortLabel(M.posledni_sazby) + ". Index zobrazen do " + shortLabel(M.posledni_mesic) + ". Aktualizováno " + M.aktualizovano.slice(0, 10) + ". ", (() => { const a = el("a", null, "pkohout.com"); a.href = "https://www.pkohout.com"; a.target = "_blank"; a.rel = "noopener"; return a; })());
+  $("foot").replaceChildren("Data: CPI do " + shortLabel(M.posledni_cpi) + ", sazby ČNB do " + shortLabel(M.posledni_sazby) + ". Index zobrazen do " + shortLabel(M.posledni_mesic) + ". Data změněna " + czDate(M.aktualizovano) + (M.zkontrolovano ? ", zdroje ověřeny " + czDate(M.zkontrolovano) : "") + ". ", (() => { const a = el("a", null, "pkohout.com"); a.href = "https://www.pkohout.com"; a.target = "_blank"; a.rel = "noopener"; return a; })());
 }
 function renderTable(c) {
   const D = S.D, t = $("table"); t.replaceChildren();

@@ -25,6 +25,7 @@ jobs:
       - name: Testy modelu
         run: python -I -m unittest discover -s tests
       - name: Stažení dat a přepočet
+        id: update
         env:
           ARAD_API_KEY: ${{ secrets.ARAD_API_KEY }}
         run: python src/update.py
@@ -35,9 +36,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data docs
-          if git diff --cached --quiet -I'"aktualizovano"'; then
-            echo "Žádná nová data."
-          else
+          if git diff --cached --quiet; then
+            echo "Beze změny."
+          elif [ "${{ steps.update.outputs.nova_data }}" = "true" ]; then
             git commit -m "Aktualizace dat $(date -u +%Y-%m-%d)"
+            git push
+          else
+            git commit -m "Kontrola zdrojů $(date -u +%Y-%m-%d): beze změny dat"
             git push
           fi

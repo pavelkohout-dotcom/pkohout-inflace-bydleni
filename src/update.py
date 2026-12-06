@@ -2,6 +2,9 @@
 
 Spuštění:  python src/update.py
 Proměnná prostředí ARAD_API_KEY (klíč ČNB ARAD) se nikdy nezapisuje do souborů.
+
+meta.aktualizovano = kdy se naposledy změnila data; meta.zkontrolovano = kdy se naposledy
+úspěšně stáhly všechny zdroje. Selže-li některý zdroj, skript skončí kódem 1 a nic se necommitne.
 """
 import json
 import os
@@ -42,9 +45,11 @@ def main():
     yr = (rep / rep.shift(12) - 1) * 100
     err = (yr - yo).loc["2024-01":].dropna()
 
+    ted = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     data = {
         "meta": {
-            "aktualizovano": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+            "aktualizovano": ted,
+            "zkontrolovano": ted,
             "posledni_mesic": str(idx[-1]),
             "posledni_cpi": str(cpi.index.max()),
             "posledni_sazby": str(rates["r_new_net"].dropna().index.max()),
@@ -67,9 +72,33 @@ def main():
     }
     os.makedirs(DOCS, exist_ok=True)
     out = os.path.join(DOCS, "data.json")
+
+    # datum aktualizace posunout jen tehdy, když se data opravdu změnila
+    nova_data = True
+    if os.path.exists(out):
+        try:
+            old = json.load(open(out, encoding="utf-8"))
+            strip = lambda d: {**d, "meta": {k: v for k, v in d["meta"].items()
+                                             if k not in ("aktualizovano", "zkontrolovano")}}
+            if strip(old) == strip(json.loads(json.dumps(data))):
+                nova_data = False
+                data["meta"]["aktualizovano"] = old["meta"]["aktualizovano"]
+        except (ValueError, KeyError):
+            pass
+
+    if fetch.SELHANI:
+        print(f"CHYBA: nepodařilo se stáhnout {', '.join(sorted(set(fetch.SELHANI)))}; "
+              "data.json se nezapisuje", file=sys.stderr)
+        sys.exit(1)
+
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"Zapsáno {out}; poslední měsíc {idx[-1]}; souhrn: {data['souhrn_vychozi']}")
+    print(f"Zapsáno {out}; nová data: {'ano' if nova_data else 'ne'}; "
+          f"poslední měsíc {idx[-1]}; souhrn: {data['souhrn_vychozi']}")
+    gh = os.environ.get("GITHUB_OUTPUT")
+    if gh:
+        with open(gh, "a", encoding="utf-8") as f:
+            f.write(f"nova_data={'true' if nova_data else 'false'}\n")
 
     try:
         import chart  # noqa: WPS433
