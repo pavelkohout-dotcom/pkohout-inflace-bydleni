@@ -31,7 +31,7 @@ tests/                 test_model.py (Python), test_page.js (shoda HTML s Python
 1. Vytvořte na GitHubu repozitář (veřejný, aby šla data číst z Wixu) a nahrajte do něj obsah této složky.
 2. **Settings → Secrets and variables → Actions → New repository secret**: název `ARAD_API_KEY`, hodnota je klíč z ČNB ARAD.
    Klíč nikdy nepatří do souborů v repozitáři.
-3. **Actions → Měsíční aktualizace indexu → Run workflow** (první ruční běh). Dál běží sám denně 11.–25. v měsíci
+3. **Actions → Měsíční aktualizace indexu → Run workflow** (první ruční běh). Dál běží sám každý den
    a commitne jen tehdy, když se data změnila.
 4. Stránka:
    - GitHub Pages: **Settings → Pages → Branch main, složka /docs**, nebo
